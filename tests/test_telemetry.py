@@ -51,39 +51,11 @@ def _configure_telemetry_with_handler(
         )
 
 
-@pytest.mark.parametrize(
-    ("available_groups", "expected_group"),
-    [
-        (("atlas_telemetry",), "atlas_telemetry"),
-        (("fmu_settings",), "fmu_settings"),
-        (("fmu_settings", "atlas_telemetry"), "atlas_telemetry"),
-    ],
-)
-def test_configure_telemetry_discovers_site_plugin(
-    available_groups: tuple[str, ...], expected_group: str
-) -> None:
-    """Prefer the Atlas entry point and support older site plugins."""
-    plugins = {group: Mock() for group in available_groups}
-    handler = RecordingHandler()
-    plugins[expected_group].load.return_value.return_value = handler
-    with patch(
-        "fmu.settings.telemetry.metadata.entry_points",
-        side_effect=lambda *, group: [plugins[group]] if group in plugins else [],
-    ):
-        telemetry = configure_telemetry(
-            app_name="fmu-settings-api",
-            app_version="1.2.3",
-        )
-
-    telemetry.emit("request_completed")
-    telemetry.shutdown()
-
-    assert [record.getMessage() for record in handler.records] == ["request_completed"]
-
-
 def test_configure_telemetry_without_plugin_returns_noop() -> None:
     """A missing site plugin returns telemetry that safely accepts events."""
-    with patch("fmu.settings.telemetry.metadata.entry_points", return_value=[]):
+    with patch(
+        "fmu.settings.telemetry.metadata.entry_points", return_value=[]
+    ) as entry_points:
         telemetry = configure_telemetry(
             app_name="fmu-settings-api",
             app_version="1.2.3",
@@ -91,6 +63,7 @@ def test_configure_telemetry_without_plugin_returns_noop() -> None:
 
     telemetry.emit("request_completed")
 
+    entry_points.assert_called_once_with(group="atlas_telemetry")
     assert telemetry.run_id
 
 

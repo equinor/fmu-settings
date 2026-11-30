@@ -10,7 +10,7 @@ from importlib import metadata
 from typing import Any, Final
 from uuid import uuid4
 
-_TELEMETRY_ENTRY_POINT_GROUPS: Final = ("atlas_telemetry", "fmu_settings")
+_TELEMETRY_ENTRY_POINT_GROUP: Final[str] = "atlas_telemetry"
 
 
 def _format_telemetry_attribute(value: Any) -> str | bool | int | float:
@@ -124,10 +124,9 @@ def configure_telemetry(
 ) -> Telemetry:
     """Configure optional telemetry for an FMU Settings application.
 
-    Look for a handler in the ``atlas_telemetry`` entry-point group first.
-    If that group has no entry point, look in ``fmu_settings`` for older site
-    configurations. If no handler is available or setup fails, return a
-    telemetry object that does nothing.
+    Load the handler from the ``atlas_telemetry`` entry-point group. If no
+    handler is available or setup fails, return a telemetry object that does
+    nothing.
 
     Args:
         app_name: Name of the application that emits the events.
@@ -141,12 +140,11 @@ def configure_telemetry(
         A telemetry object that the application must shut down when it exits.
     """
     resolved_run_id = run_id or str(uuid4())
-    entry_point = None
     try:
-        for group in _TELEMETRY_ENTRY_POINT_GROUPS:
-            entry_point = next(iter(metadata.entry_points(group=group)), None)
-            if entry_point is not None:
-                break
+        entry_point = next(
+            iter(metadata.entry_points(group=_TELEMETRY_ENTRY_POINT_GROUP)),
+            None,
+        )
     except Exception as e:
         print(f"Telemetry is disabled: {e}", file=sys.stderr)
         entry_point = None
